@@ -33,21 +33,35 @@ and fishing analyzer built on the NOAA gauge at St. Petersburg.
 **Live radar.** A dark map of the Greater Tampa Bay area with two hours of past
 radar scans and a projected loop that runs an hour ahead. Drag to pan, use the
 + / − buttons or **Ctrl + scroll** to zoom, and the crosshair button snaps back
-to your location. The timeline under the map plays the loop; blue ticks are real
+to your location. On a phone or tablet the map takes gestures directly: one
+finger pans in any direction, two fingers pinch to zoom and pan together, and a
+double tap zooms in. Because the map owns those gestures, scroll the page from
+anywhere outside it. The timeline under the map plays the loop; blue ticks are real
 scans, amber ticks are the forecast, and the white **NOW** line divides them. The
 loop spends most of its length in the past, so the **NOW** button jumps straight
 to the latest scan and holds there; it lights up while that is the frame on
 screen.
 Dashed rings mark 10, 25 and 50 miles from where you are standing.
 
-The **TIDE GAUGES button** in the map's control stack is off by default. Switch
-it on and every NOAA gauge appears as a coloured marker with a name chip; the
-one feeding the tide panel has a white ring. Click a marker, or anywhere within
-six miles of it, and that gauge's range is drawn as a translucent disc and the
-tide panel switches to it. Click open water to put the disc away. Only one
-range shows at a time, because six overlapping discs buried the map. The disc
-marks the gauge and the water around it; it is not a surveyed boundary, and the
-gauges themselves are points.
+**Tap the map for the tide there.** Anywhere — a bridge, a flat, a pass. The
+nearest NOAA gauge to that exact point opens a small callout beside it with the
+tide curve, how long until the next high or low and what height it reaches, the
+level right now, and the turn after that. There are **73 gauges around the bay**,
+so a tap usually lands within a mile or two of one; the callout always says how
+far away the gauge actually is, so a reading from ten miles off can never pass
+as a local one. Close it with the ✕ or the Escape key.
+
+Only **seven of those gauges measure anything** — St. Petersburg, Clearwater
+Beach, Old Port Tampa, Port Manatee, East Bay, Fort Myers and Cedar Key. They
+are drawn and named at any zoom, and their callout adds the live water level in
+green over the prediction, plus water temperature and wind where the sensors
+exist. The other 66 are prediction-only: they appear as small marks once you
+zoom in, and their callout says *predicted, not measured* and points at the
+nearest gauge that does measure.
+
+Tapping the map never changes the fishing panel on the right — that keeps
+reading whichever gauge you chose in Settings. If you want it to follow, the
+callout for a gauge with sensors offers a button to hand it over.
 
 Under the map sit the three numbers worth a glance before you go out: **water
 temperature, wind and gusts**. Wind is in knots because that is what the gauge
@@ -278,8 +292,13 @@ coordinates into Settings.
 - **No amber forecast frames** — there is nothing moving to project. The legend
   says so directly.
 - **Tide tiles, or the strip under the radar, show em-dashes** — that station has
-  tide predictions but no physical sensors. Switch to St. Petersburg or Clearwater
-  Beach in Settings.
+  tide predictions but no physical sensors. Settings now only offers the seven
+  gauges that measure, so this should no longer happen; a saved preference for a
+  prediction-only gauge is moved to the location's default on the next load.
+- **A map callout says "predicted, not measured"** — working as intended. NOAA
+  publishes only a high/low table for that gauge, with no continuous series, so
+  the curve between the highs and lows is drawn rather than fetched. The extremes
+  and their times are NOAA's own figures.
 - **The map looks stretched, or part of it is blank** — this was a real bug and is
   fixed. The canvas now re-checks its own size before every frame, so it recovers
   on its own within a fraction of a second even when nothing reports the change.

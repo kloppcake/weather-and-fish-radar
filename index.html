@@ -276,8 +276,71 @@ footer{text-align:center;color:var(--dim);font-size:11.5px;margin-top:24px;line-
   position:relative;border-radius:11px;overflow:hidden;
   border:1px solid var(--border);background:#070d16;
   height:clamp(360px,52vh,560px);
-  touch-action:pan-y;cursor:grab;
+  touch-action:none;cursor:grab;          /* the map handles its own gestures */
 }
+/* ----------------------------------------------------------------
+   The tide callout: tap the water anywhere and this opens on the gauge
+   nearest that spot. It is deliberately small — a curve, the next turn
+   and the numbers worth a glance. The full panel is still in the rail.
+   ---------------------------------------------------------------- */
+.tidepop{
+  position:absolute;z-index:6;width:232px;
+  background:rgba(6,12,21,.96);border:1px solid var(--border-hi);
+  border-radius:11px;padding:9px 10px 8px;
+  box-shadow:0 14px 34px rgba(0,0,0,.55);
+  font-size:11.5px;line-height:1.35;
+  animation:popIn .13s ease-out;
+}
+@keyframes popIn{from{opacity:0;transform:translateY(3px) scale(.985)}to{opacity:1;transform:none}}
+.tidepop .ph{display:flex;align-items:flex-start;gap:6px;margin-bottom:5px}
+.tidepop .pn{
+  flex:1;min-width:0;font-weight:750;font-size:12px;color:var(--text);
+  letter-spacing:.005em;line-height:1.25;
+}
+.tidepop .px{
+  /* the global button rule carries min-width:130px, which would eat the
+     name beside it and wrap it onto three lines */
+  flex:0 0 auto;width:20px;min-width:0;height:20px;margin:-2px -3px 0 0;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  background:none;border:0;border-radius:6px;color:var(--dim);
+  font-size:15px;line-height:1;cursor:pointer;
+}
+.tidepop .px:hover{background:rgba(125,170,220,.14);color:var(--text)}
+.tidepop .pd{font-size:10px;color:var(--dim);margin:-3px 0 7px;letter-spacing:.01em}
+.tidepop .pnext{display:flex;align-items:baseline;gap:5px;margin-bottom:6px}
+.tidepop .pnext .k{font-weight:750;font-size:11px;letter-spacing:.02em}
+.tidepop .pnext .k.h{color:#7dd3fc}
+.tidepop .pnext .k.l{color:#fbbf24}
+.tidepop .pnext .cd{font-weight:800;font-size:15px;color:var(--text);font-variant-numeric:tabular-nums}
+.tidepop .pnext .at{font-size:10px;color:var(--dim);margin-left:auto;text-align:right;white-space:nowrap}
+.tidepop .pchart{margin:0 -2px 6px}
+.tidepop .pchart svg{display:block;width:100%;height:auto}
+.tidepop .pg{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-bottom:6px}
+.tidepop .pg div{min-width:0}
+.tidepop .pg .l{
+  font-size:8.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);font-weight:700;
+}
+.tidepop .pg .v{font-size:12px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.tidepop .pg .v small{font-size:9.5px;font-weight:600;color:var(--dim)}
+.tidepop .pnote{
+  font-size:9.5px;color:var(--dim);line-height:1.4;
+  border-top:1px solid rgba(125,170,220,.13);padding-top:5px;margin-top:1px;
+}
+.tidepop .pnote b{color:#9fc4e8;font-weight:700}
+.tidepop .puse{
+  display:block;width:100%;margin-top:6px;padding:5px 0;
+  background:rgba(125,211,252,.13);border:1px solid rgba(125,211,252,.3);
+  border-radius:7px;color:#bfe3ff;font-size:10px;font-weight:750;
+  letter-spacing:.05em;text-transform:uppercase;cursor:pointer;
+}
+.tidepop .puse:hover{background:rgba(125,211,252,.22)}
+.tidepop .puse[disabled]{opacity:.5;cursor:default;background:rgba(125,170,220,.08);border-color:var(--border)}
+.tidepop .pload{color:var(--dim);font-size:11px;padding:6px 0 4px}
+@media (pointer:coarse){
+  .tidepop{width:214px}
+  .tidepop .px{width:28px;height:28px;font-size:17px}
+}
+
 .map-hint{
   position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;
   pointer-events:none;opacity:0;transition:opacity .18s ease;
@@ -298,6 +361,17 @@ footer{text-align:center;color:var(--dim);font-size:11.5px;margin-top:24px;line-
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:9px;
 }
 .map-ctrl button:hover{background:rgba(30,48,76,.92);border-color:var(--accent)}
+@media (pointer:coarse){
+  /* 34 px is under every touch-target guideline, and a finger that misses
+     the button pans the map instead, which reads as the button not working. */
+  .map-ctrl button{width:42px;height:42px}
+  .map-ctrl button svg{width:19px;height:19px}
+  .map-ctrl{gap:8px}
+  /* A dozen blurred layers over a photo backdrop is the most expensive thing
+     on this page on a phone, and at this size it buys almost nothing. The
+     translucency stays; only the blur goes. */
+  *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
 .map-ctrl button.layer{
   width:auto;padding:0 11px;gap:7px;color:var(--muted);
   font-size:10.5px;font-weight:800;letter-spacing:.09em;
@@ -1021,16 +1095,13 @@ footer{text-align:center;color:var(--dim);font-size:11.5px;margin-top:24px;line-
         <div class="map-ctrl tr">
           <button id="zoomIn" title="Zoom in">+</button>
           <button id="zoomOut" title="Zoom out">−</button>
-          <button id="stationsBtn" class="layer on" title="Show or hide the NOAA tide gauges — click a circle on the map to switch to that gauge" aria-pressed="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-5.4 6.5-10.5a6.5 6.5 0 1 0-13 0C5.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.4"/></svg>
-            <span class="lbl">TIDE GAUGES</span>
-          </button>
           <button id="recenter" title="Recentre on your location">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>
           </button>
         </div>
 
         <div class="map-hint" id="mapHint">Ctrl + scroll to zoom · drag to pan</div>
+        <div class="tidepop" id="tidePop" hidden></div>
         <div class="echonote" id="echoNote" hidden></div>
         <div class="map-attr">Basemap Esri · radar RainViewer</div>
       </div>
@@ -1356,7 +1427,7 @@ const DEFAULTS = {
   place:'Tampa', lat:27.9506, lon:-82.4572, zoom:8.4,
   units:'imperial', rings:'mi',
   scheme:'4', nowcast:true, autoplay:true, smooth:true, opacity:85, speed:500,
-  showStation:false, showSolunar:false, showStations:false,
+  showStation:false, showSolunar:false,
   station:'8726520'
 };
 const SKEY = 'stormranger.settings.v2';
@@ -1365,12 +1436,11 @@ function loadSettings(){
   let s = {};
   try { s = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch(e){ s = {}; }
   const merged = Object.assign({}, DEFAULTS, s);
-  // the gauge layer used to default on; switch it off once for anyone
-  // carrying that old preference, without touching their other settings
-  if (!merged.gaugesDefaultOff){
-    merged.showStations = false;
-    merged.gaugesDefaultOff = true;
-  }
+  // the gauge layer and its on/off preference are gone — tapping the map
+  // reads whichever gauge is nearest instead, so these would just sit in
+  // storage forever
+  delete merged.showStations;
+  delete merged.gaugesDefaultOff;
   return merged;
 }
 function saveSettings(){
@@ -1664,96 +1734,80 @@ function drawMap(){
    basemap and any rain read straight through it; the outline carries
    the shape. Click one to switch the tide panel to that gauge.
    ================================================================ */
-const STATION_ZONE_MI = 6;
 let stationHits = [];
-let stationReveal = null;          // the one gauge whose range is on screen
+let popStation = null;             // the gauge whose callout is open
 
-function hexA(hex, a){
-  const n = parseInt(hex.slice(1), 16);
-  return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')';
-}
-
+/* Most of these gauges are prediction-only, so the layer reads as a
+   hierarchy rather than 73 identical dots: the seven that carry real
+   sensors are always drawn and named, and the rest fade in as small
+   marks once you are zoomed in far enough for them not to be clutter. */
 function drawStations(ctx, z, scale, cx, cy, mPerPx){
   stationHits = [];
-  if (!S.showStations) return;
   const W = fxCv.width, H = fxCv.height;
-  const r = clamp(STATION_ZONE_MI * 1609.344 / mPerPx, 9 * MDPR, 130 * MDPR);
-
-  // Six overlapping discs buried the map, so the layer is just markers.
-  // A disc is drawn only for the gauge you clicked into, and the click
-  // target stays the full radius whether or not its circle is showing.
-  const order = TIDE_STATIONS.slice().sort((a, b) =>
-    (a.id === stationReveal ? 1 : 0) - (b.id === stationReveal ? 1 : 0));
+  const zoom = view.zoom;
+  const showAll = zoom >= 8.9;
+  const labelAll = zoom >= 10.2;
 
   const drawn = [];
-  for (const st of order){
+  for (const st of TIDE_STATIONS){
+    const live = !!st.sensors;
+    if (!live && !showAll && st.id !== popStation) continue;
+
     const x = (lon2px(st.lon, z) - cx) * scale + W/2;
     const y = (lat2px(st.lat, z) - cy) * scale + H/2;
-    const pad = r + 70 * MDPR;
+    const pad = 60 * MDPR;
     if (x < -pad || x > W + pad || y < -pad || y > H + pad) continue;
 
-    const sel = st.id === S.station;
-    const open = st.id === stationReveal;
-    stationHits.push({ id: st.id, x, y, r });
-    drawn.push({ st, x, y, sel, open });
+    const open = st.id === popStation;
+    stationHits.push({ id: st.id, x, y });
+    drawn.push({ st, x, y, live, open });
 
     ctx.save();
-    if (open){
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = hexA(st.colour, 0.22);
-      ctx.fill();
-      ctx.lineWidth = 2.2 * MDPR;
-      ctx.strokeStyle = hexA(st.colour, 0.95);
-      ctx.stroke();
-    }
-
-    // the marker itself: a ring so it reads against any basemap
-    const rad = (sel ? 5.2 : 4) * MDPR;
-    ctx.beginPath(); ctx.arc(x, y, rad + 1.6 * MDPR, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(4,10,18,.75)'; ctx.fill();
+    const rad = (open ? 6 : live ? 4.4 : 2.6) * MDPR;
+    ctx.beginPath(); ctx.arc(x, y, rad + 1.7 * MDPR, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(4,10,18,.8)'; ctx.fill();
     ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
-    ctx.fillStyle = st.colour; ctx.fill();
-    if (sel){
-      ctx.lineWidth = 1.8 * MDPR;
-      ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    ctx.fillStyle = open ? '#ffffff' : live ? '#7dd3fc' : 'rgba(125,211,252,.55)';
+    ctx.fill();
+    if (open){
+      ctx.lineWidth = 2.2 * MDPR;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(x, y, rad + 4.5 * MDPR, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
   }
 
-  /* Labels go in a second pass so a chip can never be buried under the
-     next station's disc. These gauges sit close together, so each one is
-     tried below its circle then above, and any that still collides with a
-     chip already placed is dropped rather than printed on top of it. The
-     selected gauge goes first and always gets its name. */
+  /* Labels in a second pass, so a chip is never buried under the next
+     station's marker. Anything that still collides is dropped rather
+     than printed on top of what is already there. */
   const placed = [];
   const hit = (a, b) => !(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y);
 
-  for (const d of drawn.slice().sort((a, b) => (b.sel ? 1 : 0) - (a.sel ? 1 : 0))){
-    if (!d.sel && !d.open && r <= 15 * MDPR) continue;    // too small to label without clutter
+  for (const d of drawn.slice().sort((p, q) => (q.open ? 1 : 0) - (p.open ? 1 : 0)
+                                              || (q.live ? 1 : 0) - (p.live ? 1 : 0))){
+    if (!d.open && !d.live && !labelAll) continue;
     ctx.save();
-    ctx.font = (d.sel ? '700 ' : '600 ') + (11 * MDPR) + 'px system-ui, -apple-system, sans-serif';
+    ctx.font = (d.open ? '700 ' : '600 ') + (10.5 * MDPR) + 'px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const tw = ctx.measureText(d.st.name).width;
-    const bw = tw + 10 * MDPR, bh = 17 * MDPR;
+    const bw = tw + 10 * MDPR, bh = 16 * MDPR;
 
-    // chips hang off the marker, not off an invisible radius
-    const reach = d.open ? r + 12 * MDPR : 14 * MDPR;
     let box = null;
-    for (const dy of [reach, -reach]){
+    for (const dy of [14 * MDPR, -14 * MDPR]){
       const cand = { x: d.x - bw/2, y: d.y + dy - bh/2, w: bw, h: bh };
       if (!placed.some(q => hit(q, cand))){ box = cand; break; }
     }
     if (!box){ ctx.restore(); continue; }
     placed.push(box);
 
-    ctx.fillStyle = 'rgba(4,9,17,.82)';
+    ctx.fillStyle = 'rgba(4,9,17,.84)';
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(box.x, box.y, bw, bh, 4 * MDPR);
     else ctx.rect(box.x, box.y, bw, bh);
     ctx.fill();
-    ctx.strokeStyle = hexA(d.st.colour, d.sel ? 0.85 : 0.45);
+    ctx.strokeStyle = d.open ? 'rgba(56,189,248,.9)' : 'rgba(125,211,252,.35)';
     ctx.lineWidth = 1 * MDPR; ctx.stroke();
-    ctx.fillStyle = d.sel ? '#ffffff' : d.st.colour;
+    ctx.fillStyle = d.open ? '#ffffff' : d.live ? '#bfe3ff' : 'rgba(191,227,255,.75)';
     ctx.fillText(d.st.name, d.x, box.y + bh/2);
     ctx.restore();
   }
@@ -1792,6 +1846,7 @@ function drawOverlay(){
   }
 
   drawStations(mctx, z, scale, cx, cy, mPerPx);
+  positionTidePop(z, scale, cx, cy);
 
   // you
   mctx.save();
@@ -1807,8 +1862,17 @@ function drawOverlay(){
 
 /* The pulse only ever touches the overlay canvas. This tick also doubles as
    the backstop that notices a resize nothing told us about. */
+/* On a phone the map is a small part of a long page, and redrawing it
+   eight times a second while you are reading the forecast is pure heat.
+   The tick stops while the map is scrolled out of view and picks up again
+   on its own when it comes back. */
+let mapOnScreen = true;
+try {
+  new IntersectionObserver(es => { mapOnScreen = es[0].isIntersecting; }).observe(mapwrap);
+} catch(err){}
+
 setInterval(() => {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible' || !mapOnScreen) return;
   if (ensureSized()){ drawMap(); queuePreload(); }
   drawOverlay();
 }, 120);
@@ -1826,18 +1890,76 @@ function showMapHint(){
 }
 mapwrap.addEventListener('pointerleave', () => { mapEngaged = false; });
 
+/* ----------------------------------------------------------------
+   Gestures.
+
+   This used to be a single-pointer handler behind touch-action:pan-y,
+   which on a phone meant a vertical drag scrolled the page instead of
+   moving the map, and there was no way to zoom at all beyond the + / -
+   buttons. Every active pointer is now tracked by id: one finger pans,
+   two pinch and pan together, and a double tap zooms in. The page is
+   still scrollable everywhere outside the map.
+   ---------------------------------------------------------------- */
+const pointers = new Map();
+let pinch = null, lastTap = 0, lastTapPt = null, touchGesture = false;
+
+const pair = () => { const v = [...pointers.values()]; return [v[0], v[1]]; };
+const spread = (a, b) => Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+
+function startPinch(){
+  const [a, b] = pair();
+  if (!a || !b) return;
+  const r = mapwrap.getBoundingClientRect();
+  pinch = {
+    d0: spread(a, b),
+    zoom0: view.zoom,
+    // the point between the fingers is what stays put while they move
+    geo: screenToLatLon((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top)
+  };
+}
+
+function updatePinch(){
+  const [a, b] = pair();
+  if (!a || !b || !pinch) return;
+  const r = mapwrap.getBoundingClientRect();
+  const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+
+  view.zoom = clamp(pinch.zoom0 + Math.log2(spread(a, b) / pinch.d0), 3, 11);
+  // Re-anchor so the pinched point sits back under the midpoint. Because
+  // the midpoint moves with the fingers, this gives two-finger panning
+  // for free rather than needing a second code path.
+  const z = view.zoom, world = TS * Math.pow(2,z);
+  view.lon = px2lon(lon2px(pinch.geo.lon,z) - (mx - VW/2), z);
+  view.lat = px2lat(clamp(lat2px(pinch.geo.lat,z) - (my - VH/2), 1, world - 1), z);
+  requestDraw();
+}
+
 mapwrap.addEventListener('pointerdown', e => {
   // Buttons layered over the map handle their own clicks. Without this the
   // map starts a drag and captures the pointer, so the browser retargets the
   // pointerup to the map and never fires a click on the button at all.
-  if (e.target.closest('.map-ctrl')) return;
-  dragging = true; movedPx = 0; mapEngaged = true;
-  lastPt = { x:e.clientX, y:e.clientY };
-  mapwrap.classList.add('dragging');
-  mapwrap.setPointerCapture(e.pointerId);
+  if (e.target.closest('.map-ctrl, .tidepop')) return;
+  touchGesture = e.pointerType !== 'mouse';
+  pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  try { mapwrap.setPointerCapture(e.pointerId); } catch(err){}
+
+  if (pointers.size === 1){
+    dragging = true; movedPx = 0; mapEngaged = true;
+    lastPt = { x:e.clientX, y:e.clientY };
+    mapwrap.classList.add('dragging');
+  } else if (pointers.size === 2){
+    dragging = false;                       // the pinch takes over
+    startPinch();
+  }
 });
+
 mapwrap.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+
+  if (pointers.size >= 2){ updatePinch(); return; }
   if (!dragging) return;
+
   const dx = e.clientX - lastPt.x, dy = e.clientY - lastPt.y;
   lastPt = { x:e.clientX, y:e.clientY };
   movedPx += Math.abs(dx) + Math.abs(dy);
@@ -1848,43 +1970,67 @@ mapwrap.addEventListener('pointermove', e => {
   view.lon = px2lon(x,z); view.lat = px2lat(y,z);
   requestDraw();
 });
+
 function endDrag(e){
-  if (!dragging) return;
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  try { mapwrap.releasePointerCapture(e.pointerId); } catch(err){}
+
+  if (pinch && pointers.size < 2){
+    pinch = null;
+    if (pointers.size === 1){               // a finger lifted mid-pinch: pan with the other
+      lastPt = { x:pair()[0].x, y:pair()[0].y };
+      dragging = true;
+      movedPx = 99;                         // whatever happens next, it was not a tap
+    }
+  }
+  if (pointers.size) return;                // fingers still down
+
+  const wasDrag = dragging;
   dragging = false;
   mapwrap.classList.remove('dragging');
-  try { mapwrap.releasePointerCapture(e.pointerId); } catch(err){}
-  if (movedPx < 6) pickStation(e);          // a tap, not a drag
+
+  if (wasDrag && movedPx < 8){
+    const now = Date.now();
+    const near = lastTapPt && Math.hypot(e.clientX - lastTapPt.x, e.clientY - lastTapPt.y) < 36;
+    if (now - lastTap < 320 && near){
+      // Second tap in the same spot: zoom there. dblclick is not reliably
+      // delivered on touch, so a double tap is recognised here instead.
+      const r = mapwrap.getBoundingClientRect();
+      zoomAt(view.zoom + 1, e.clientX - r.left, e.clientY - r.top);
+      lastTap = 0; lastTapPt = null;
+    } else {
+      lastTap = now; lastTapPt = { x:e.clientX, y:e.clientY };
+      pickStation(e);                       // a tap, not a drag
+    }
+  }
   queuePreload();
 }
 
-/* Smallest zone under the pointer wins, so an overlapped gauge is still
-   reachable instead of being swallowed by a bigger neighbour. */
+/* Tapping the map asks "what is the water doing here", not "which marker
+   did I hit". The nearest gauge to the tapped coordinates wins, however
+   far away it is, and the callout says how far that was so a reading from
+   twelve miles off can never pass as a local one. */
 function pickStation(e){
-  if (!S.showStations || !stationHits.length) return;
   const b = mapwrap.getBoundingClientRect();
-  const x = (e.clientX - b.left) * MDPR, y = (e.clientY - b.top) * MDPR;
-  let best = null;
-  for (const h of stationHits){
-    if (Math.hypot(x - h.x, y - h.y) > h.r) continue;
-    if (!best || h.r < best.r) best = h;
+  const g = screenToLatLon(e.clientX - b.left, e.clientY - b.top);
+  let best = null, bestD = Infinity;
+  for (const st of TIDE_STATIONS){
+    const d = milesBetween(g.lat, g.lon, st.lat, st.lon);
+    if (d < bestD){ bestD = d; best = st; }
   }
-
-  if (!best){                       // tapped open water: put the circle away
-    if (stationReveal){ stationReveal = null; drawOverlay(); }
-    return;
-  }
-
-  stationReveal = best.id;          // show this one's range
-  if (best.id !== S.station && LOC.noaaTideStation){
-    S.station = best.id;
-    saveSettings();
-    $('stationSel').value = best.id;
-    loadTide();
-  }
-  drawOverlay();
+  if (!best) return;
+  openTidePop(best, bestD);
 }
+
 mapwrap.addEventListener('pointerup', endDrag);
 mapwrap.addEventListener('pointercancel', endDrag);
+/* A finger whose pointerup never arrives would stay in the map forever, and
+   the next touch would be read as a second finger and start a pinch out of
+   nowhere. Losing capture is the one signal that always fires, so it is the
+   safety net; after a normal pointerup the id is already gone and this is a
+   no-op. */
+mapwrap.addEventListener('lostpointercapture', endDrag);
 
 /* A wheel over the map would otherwise swallow the page scroll, so plain
    scrolling passes straight through until the map has actually been grabbed. */
@@ -1896,6 +2042,7 @@ mapwrap.addEventListener('wheel', e => {
 }, { passive:false });
 
 mapwrap.addEventListener('dblclick', e => {
+  if (touchGesture) return;                 // touch double taps are handled in endDrag
   const r = mapwrap.getBoundingClientRect();
   zoomAt(view.zoom + 1, e.clientX - r.left, e.clientY - r.top);
 });
@@ -1915,21 +2062,6 @@ function zoomAt(nz, px, py){
 
 $('zoomIn').onclick   = () => zoomAt(Math.round(view.zoom * 2) / 2 + 0.5, VW/2, VH/2);
 $('zoomOut').onclick  = () => zoomAt(Math.round(view.zoom * 2) / 2 - 0.5, VW/2, VH/2);
-/* The gauge layer is a map control, not a preference buried in a panel:
-   it belongs next to zoom, where you are already looking. */
-function paintStationsBtn(){
-  const b = $('stationsBtn');
-  b.classList.toggle('on', !!S.showStations);
-  b.setAttribute('aria-pressed', String(!!S.showStations));
-}
-$('stationsBtn').onclick = () => {
-  S.showStations = !S.showStations;
-  stationReveal = null;            // always comes back as plain markers
-  saveSettings();
-  paintStationsBtn();
-  drawOverlay();
-};
-
 $('recenter').onclick = () => {
   view.lat = S.lat; view.lon = S.lon; view.zoom = S.zoom;
   requestDraw(); queuePreload();
@@ -2889,8 +3021,18 @@ $('resetSettings').onclick = () => {
 /* push the stored settings into every control */
 function applySettings(){
   fillPlaces();
-  $('stationSel').innerHTML = TIDE_STATIONS.map(t =>
+  /* Only gauges with sensors are offered as the main one. The other 66
+     are reachable by tapping them on the map, where their reading is
+     labelled as a prediction rather than quietly feeding the panel. */
+  $('stationSel').innerHTML = SENSOR_STATIONS.map(t =>
     '<option value="' + t.id + '">' + esc(t.name) + ' · ' + t.id + '</option>').join('');
+  // Egmont Key and McKay Bay used to be offered as the main gauge and are
+  // prediction-only, so anyone still carrying one would land on a <select>
+  // with nothing selected while the panel read a gauge with no sensors.
+  if (!SENSOR_STATIONS.some(t => t.id === S.station)){
+    S.station = LOC.noaaTideStation || SENSOR_STATIONS[0].id;
+    saveSettings();
+  }
   $('stationSel').value = S.station;
   $('latIn').value = S.lat.toFixed(4);
   $('lonIn').value = S.lon.toFixed(4);
@@ -2912,7 +3054,6 @@ function applySettings(){
     $(id).setAttribute('aria-checked', String(!!S[k]));
   });
   applyPanelPrefs();
-  paintStationsBtn();
 }
 
 /* ================================================================
@@ -3088,18 +3229,101 @@ function solunarWindows(){
    Every product is requested separately and allowed to fail on its
    own; the smaller bay stations carry tide predictions but no sensors.
    ================================================================ */
-/* Coordinates are the gauges' own, from the CO-OPS station metadata.
-   The colours only have to be told apart on a dark grey basemap. */
+/* Every NOAA CO-OPS tide-prediction station around Tampa Bay, so a tap on
+   the water finds one a mile or two away instead of snapping to a harbour
+   ten miles off. Taken from the CO-OPS station metadata and then probed one
+   at a time: `sensors` lists only the products that actually answered, and
+   all but seven of these are prediction-only — they will return an empty
+   series for water temperature forever rather than an error.
+     L = live water level · T = water temperature · W = wind              */
 const TIDE_STATIONS = [
-  { id:'8726520', name:'St. Petersburg',     lat:27.7606, lon:-82.6269, colour:'#7dd3fc' },
-  { id:'8726724', name:'Clearwater Beach',   lat:27.9783, lon:-82.8317, colour:'#4ade80' },
-  { id:'8726607', name:'Old Port Tampa',     lat:27.8578, lon:-82.5528, colour:'#fbbf24' },
-  { id:'8726384', name:'Port Manatee',       lat:27.6387, lon:-82.5621, colour:'#f472b6' },
-  { id:'8726347', name:'Egmont Key',         lat:27.6017, lon:-82.7600, colour:'#a78bfa' },
-  { id:'8726667', name:'McKay Bay Entrance', lat:27.9133, lon:-82.4250, colour:'#fb923c' },
-  { id:'8725520', name:'Fort Myers',         lat:26.6478, lon:-81.8711, colour:'#2dd4bf' },
-  { id:'8727520', name:'Cedar Key',          lat:29.1350, lon:-83.0317, colour:'#e879f9' }
-];
+  ['8726614','Alafia River North',27.87,-82.3283,''],
+  ['8726917','Anclote Key, southern end',28.165,-82.8433,''],
+  ['8726924','Anclote, Anclote River',28.1717,-82.785,''],
+  ['8726243','Bradenton Beach',27.4967,-82.7133,''],
+  ['8726282','Anna Maria Key Pier',27.5333,-82.73,''],
+  ['8726537','Apollo Beach, Hillsborough Bay',27.7867,-82.4267,''],
+  ['8726978','Bailey\'s Bluff, Gulfside',28.205,-82.7833,''],
+  ['8726639','Ballast Point',27.89,-82.48,''],
+  ['8726689','Bay Aristocrat Village',27.9417,-82.72,''],
+  ['8726247','Bradenton, Manatee River',27.5,-82.5733,''],
+  ['8727520','Cedar Key',29.135,-83.0317,'LTW'],
+  ['8726706','Clearwater',27.955,-82.8067,''],
+  ['8726724','Clearwater Beach',27.9783,-82.8317,'LTW'],
+  ['8726425','Cockroach Bay',27.6783,-82.5033,''],
+  ['8726217','Cortez, Sarasota Bay',27.4667,-82.6867,''],
+  ['8726996','Cross Bayou, New Port Richey',28.2467,-82.735,''],
+  ['8726657','Davis Island, Hillsborough Bay',27.9083,-82.4517,''],
+  ['8726273','Desoto Point',27.5233,-82.65,''],
+  ['8726761','Dunedin, St. Joseph Sound',28.0133,-82.7933,''],
+  ['8726674','East Bay, Tampa Bay',27.9231,-82.4214,'LT'],
+  ['8726347','Egmont Key, Egmont Channel',27.6017,-82.76,''],
+  ['8726265','Ellenton, Manatee River',27.5149,-82.5338,''],
+  ['8726988','Fillman\'s Creek, New Port Richey',28.23,-82.7533,''],
+  ['8725520','Fort Myers',26.6478,-81.8711,'LTW'],
+  ['8726573','Gadsden Point',27.8217,-82.485,''],
+  ['8726641','Gandy Bridge, Old Tampa Bay',27.8933,-82.5383,''],
+  ['8726995','Gulf Harbors',28.2433,-82.7633,''],
+  ['8726486','Gulfport',27.7367,-82.7067,''],
+  ['8726693','Hillsborough River Entrance',27.9467,-82.4617,''],
+  ['8726809','Honeymoon Island',28.0617,-82.8133,''],
+  ['8726904','Howard Park Causeway',28.1533,-82.8017,''],
+  ['8727012','Hwy 19 Bridge, Pithlachascotee',28.2683,-82.7267,''],
+  ['8726853','Indian Bluff Island',28.1033,-82.7783,''],
+  ['8726601','Indian Rocks Beach (Coastal)',27.8733,-82.8517,''],
+  ['8726625','Indian Rocks Beach (inside)',27.8767,-82.85,''],
+  ['8726533','Johns Pass',27.785,-82.7817,''],
+  ['8726899','Kreamer Bayou',28.15,-82.7717,''],
+  ['8726436','Little Manatee River, US 41 Bridge',27.705,-82.4483,''],
+  ['8726494','Long Key, N of Corey Causeway',27.7517,-82.7533,''],
+  ['8726604','Long Shoal, MacDill AFB',27.855,-82.48,''],
+  ['8726574','Madeira Beach Causeway',27.8083,-82.795,''],
+  ['8726492','Mangrove Point (inside)',27.7417,-82.4667,''],
+  ['8726667','McKay Bay Entrance',27.9133,-82.425,''],
+  ['8726769','Mobbly Bayou',28.0217,-82.655,''],
+  ['8726364','Mullet Key Channel (Skyway)',27.615,-82.7267,''],
+  ['8727001','New Port Richey',28.2483,-82.7233,''],
+  ['8726539','Newman Branch',27.7833,-82.4067,''],
+  ['8726942','North Anclote Key',28.21,-82.84,''],
+  ['8726908','North Fork, Anclote River',28.1583,-82.7567,''],
+  ['8726607','Old Port Tampa',27.8578,-82.5528,'LW'],
+  ['8726819','Ozona',28.07,-82.7817,''],
+  ['8726696','Palm River Entrance',27.9467,-82.4017,''],
+  ['8726249','Palma Sola Bay (North)',27.5033,-82.6483,''],
+  ['8726233','Palma Sola Bay (South)',27.485,-82.645,''],
+  ['TEC4271','Pass-a-Grille Beach',27.6833,-82.7333,''],
+  ['8726651','Pendola Point, Hillsborough Bay',27.8983,-82.4267,''],
+  ['8726254','Perico Bayou',27.4983,-82.6683,''],
+  ['8726232','Perico Island',27.4867,-82.6867,''],
+  ['8726454','Point Pinellas',27.7017,-82.64,''],
+  ['8726384','Port Manatee',27.6387,-82.5621,'LT'],
+  ['8726278','Redfish Point, Manatee River',27.5267,-82.4817,''],
+  ['8726906','River Village, Anclote River',28.1567,-82.7467,''],
+  ['8726738','Safety Harbor, Old Tampa Bay',27.9883,-82.685,''],
+  ['8726468','Shell Point',27.7183,-82.48,''],
+  ['8726892','Spring Bayou, Tarpon Springs',28.1467,-82.7583,''],
+  ['8726520','St. Petersburg',27.7606,-82.6269,'LTW'],
+  ['8726668','Hooker Point',27.9183,-82.445,''],
+  ['8726905','Tarpon Springs, Anclote River',28.16,-82.7683,''],
+  ['8726572','The Kitchen',27.82,-82.3867,''],
+  ['8726428','Tierra Verde',27.6883,-82.7183,''],
+  ['8726685','Twenty-Second Street Causeway',27.9383,-82.4317,''],
+  ['8726711','West Tampa, Hillsborough River',27.96,-82.4683,''],
+  ['8726159','Whitfield Estates, Sarasota Bay',27.4083,-82.58,'']
+].map(([id, name, lat, lon, sensors]) => ({ id, name, lat, lon, sensors }));
+
+/* The main gauge for the fishing panel has to be one that measures, not
+   one that only predicts. */
+const SENSOR_STATIONS = TIDE_STATIONS.filter(s => s.sensors.includes('L'));
+
+const milesBetween = (la1, lo1, la2, lo2) => {
+  const R = 3958.8, r = Math.PI / 180;
+  const dLa = (la2 - la1) * r, dLo = (lo2 - lo1) * r;
+  const h = Math.sin(dLa/2) ** 2 +
+            Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(dLo/2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+
 const COOPS = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter' +
               '?application=StormRanger&format=json&time_zone=lst_ldt&units=english&station=';
 
@@ -3108,13 +3332,14 @@ const tide = { hilo:[], curve:[], observed:[], wtemp:null, atemp:null, wind:null
 const ymd = d => d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
 const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
 
-async function coops(params){
-  const r = await fetch(COOPS + S.station + '&' + params, { cache:'no-store' });
+async function coopsFor(station, params){
+  const r = await fetch(COOPS + station + '&' + params, { cache:'no-store' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json();
   if (j.error) throw new Error(j.error.message);
   return j;
 }
+const coops = params => coopsFor(S.station, params);
 
 async function loadTide(){
   const d0 = new Date(), d1 = new Date(Date.now() + 86400000), d2 = new Date(Date.now() + 2*86400000);
@@ -3379,6 +3604,276 @@ function renderTideChart(){
   svg += '</svg>';
   wrap.innerHTML = svg;
 }
+
+/* ================================================================
+   The map callout
+   ----------------------------------------------------------------
+   Tapping the water opens this on the nearest gauge. It reads that one
+   station on its own, so wandering around the map never disturbs the
+   fishing panel — that still follows whichever gauge you chose in
+   Settings, and this offers a button to hand over if you want it to.
+   ================================================================ */
+const POP_TTL = 6 * 60000;
+const popCache = new Map();
+const pop = { st:null, mi:0, data:null, loading:false, err:'' };
+
+/* Between two consecutive extremes the tide is very close to a half
+   cosine — the same shape the rule of twelfths approximates in six coarse
+   steps. The highs and lows are NOAA's own for this gauge, so only the
+   shape between them is ours, and the callout says so. */
+function curveFromHilo(hilo){
+  const out = [];
+  for (let i = 1; i < hilo.length; i++){
+    const a = hilo[i-1], b = hilo[i];
+    const t1 = a.t.getTime(), t2 = b.t.getTime();
+    if (!(t2 > t1) || a.v == null || b.v == null) continue;
+    const mid = (a.v + b.v) / 2, amp = (a.v - b.v) / 2;
+    for (let t = t1; t < t2; t += 420000)         // 7-minute step
+      out.push({ t, v: mid + amp * Math.cos(Math.PI * (t - t1) / (t2 - t1)) });
+  }
+  const last = hilo[hilo.length - 1];
+  if (last && last.v != null) out.push({ t: last.t.getTime(), v: last.v });
+  return out;
+}
+
+async function fetchStationTide(st){
+  const hit = popCache.get(st.id);
+  if (hit && Date.now() - hit.at < POP_TTL) return hit.d;
+
+  // from yesterday, so the extreme *before* now is always in hand — the
+  // curve between the two is what gives the height at this moment
+  const dm1 = new Date(Date.now() - 86400000), d1 = new Date(Date.now() + 86400000);
+  const d2 = new Date(Date.now() + 2*86400000);
+  const want = [
+    ['hilo',  'product=predictions&datum=MLLW&interval=hilo&begin_date=' + ymd(dm1) + '&end_date=' + ymd(d2)]
+  ];
+  // Only the reference gauges publish a six-minute series. Asking a
+  // subordinate one for it wastes a round trip and comes back as a
+  // complaint about the datum, which is not the real reason.
+  if (st.sensors) want.push(['curve', 'product=predictions&datum=MLLW&begin_date=' + ymd(dm1) + '&end_date=' + ymd(d1)]);
+  // asking a prediction-only gauge for its sensors just wastes three
+  // round trips and returns nothing, so only ask the ones that have them
+  if (st.sensors.includes('L')) want.push(['level', 'product=water_level&datum=MLLW&range=3']);
+  if (st.sensors.includes('T')) want.push(['wtemp', 'product=water_temperature&date=latest']);
+  if (st.sensors.includes('W')) want.push(['wind',  'product=wind&date=latest']);
+
+  const res = await Promise.allSettled(want.map(([, q]) => coopsFor(st.id, q)));
+  const got = {};
+  want.forEach(([k], i) => { if (res[i].status === 'fulfilled') got[k] = res[i].value; });
+  if (!got.hilo && !got.curve) throw new Error('no predictions');
+
+  const hilo = (got.hilo && got.hilo.predictions || []).map(p => ({ t:parseLocal(p.t), v:num(p.v), type:p.type }));
+  const real = (got.curve && got.curve.predictions || []).map(p => ({ t:parseLocal(p.t).getTime(), v:num(p.v) }));
+  const d = {
+    hilo,
+    curve: real.length ? real : curveFromHilo(hilo),
+    drawn: !real.length,                       // the shape was interpolated, not published
+    obs:   (got.level && got.level.data || []).map(p => ({ t:parseLocal(p.t).getTime(), v:num(p.v) }))
+             .filter(p => p.v != null),
+    wtemp: got.wtemp && got.wtemp.data && got.wtemp.data[0] ? num(got.wtemp.data[0].v) : null,
+    wind:  got.wind  && got.wind.data  && got.wind.data[0]  ? got.wind.data[0] : null
+  };
+  popCache.set(st.id, { at: Date.now(), d });
+  return d;
+}
+
+function openTidePop(st, mi){
+  pop.st = st; pop.mi = mi; pop.err = '';
+  popStation = st.id;
+  const cached = popCache.get(st.id);
+  pop.data = (cached && Date.now() - cached.at < POP_TTL) ? cached.d : null;
+  pop.loading = !pop.data;
+  $('tidePop').hidden = false;
+  renderTidePop();
+  drawOverlay();
+  if (pop.loading){
+    fetchStationTide(st)
+      .then(d => { if (pop.st === st){ pop.data = d; pop.loading = false; renderTidePop(); } })
+      .catch(() => { if (pop.st === st){ pop.loading = false; pop.err = 'NOAA did not answer for this gauge.'; renderTidePop(); } });
+  }
+}
+
+function closeTidePop(){
+  pop.st = null; pop.data = null; popStation = null;
+  $('tidePop').hidden = true;
+  drawOverlay();
+}
+
+/* Height between the two predictions either side of a moment. The curve is
+   on a six-minute step, so a straight line between them is well inside the
+   accuracy of the prediction itself. */
+function heightAt(curve, ms){
+  if (!curve || curve.length < 2) return null;
+  if (ms <= curve[0].t || ms >= curve[curve.length-1].t) return null;
+  for (let i = 1; i < curve.length; i++){
+    if (curve[i].t < ms) continue;
+    const a = curve[i-1], b = curve[i];
+    return a.v + (b.v - a.v) * (ms - a.t) / (b.t - a.t);
+  }
+  return null;
+}
+
+function popChart(d){
+  const now = Date.now();
+  const t0 = now - 3 * 3600000, t1 = now + 15 * 3600000;
+  const pts = d.curve.filter(p => p.t >= t0 && p.t <= t1);
+  if (pts.length < 2) return '';
+
+  const W = 212, H = 60, padT = 10, padB = 11;
+  const ih = H - padT - padB;
+  const vals = pts.map(p => p.v);
+  let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  const span = Math.max(hi - lo, 0.4);
+  lo -= span * 0.26; hi += span * 0.3;
+  const xAt = ms => (ms - t0) / (t1 - t0) * W;
+  const yAt = v  => padT + ih - (v - lo) / (hi - lo) * ih;
+
+  const line = pts.map(p => xAt(p.t).toFixed(1) + ',' + yAt(p.v).toFixed(1)).join(' L');
+  let g = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Tide curve">' +
+    '<defs><linearGradient id="popFill" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#38bdf8" stop-opacity=".34"/>' +
+    '<stop offset="1" stop-color="#38bdf8" stop-opacity="0"/></linearGradient></defs>' +
+    '<path d="M' + line + ' L' + xAt(pts[pts.length-1].t).toFixed(1) + ',' + (padT+ih) +
+      ' L' + xAt(pts[0].t).toFixed(1) + ',' + (padT+ih) + ' Z" fill="url(#popFill)"/>' +
+    '<path d="M' + line + '" fill="none" stroke="#38bdf8" stroke-width="1.9" stroke-linejoin="round"/>';
+
+  // the live gauge over the prediction, where this station has one
+  const obs = (d.obs || []).filter(p => p.t >= t0);
+  if (obs.length > 3){
+    g += '<path d="M' + obs.map(p => xAt(p.t).toFixed(1) + ',' + yAt(p.v).toFixed(1)).join(' L') +
+         '" fill="none" stroke="#4ade80" stroke-width="1.5" opacity=".95"/>';
+  }
+
+  for (const h of d.hilo){
+    const ms = h.t.getTime();
+    if (ms < t0 || ms > t1) continue;
+    const x = xAt(ms), y = yAt(h.v), up = h.type === 'H';
+    g += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2.5" fill="' +
+         (up ? '#7dd3fc' : '#fbbf24') + '"/>' +
+         '<text x="' + Math.min(W - 15, Math.max(15, x)).toFixed(1) + '" y="' +
+         (up ? y - 4.5 : y + 9.5).toFixed(1) + '" fill="' + (up ? '#bfe3ff' : '#ffe2a8') +
+         '" font-size="8" font-weight="700" text-anchor="middle" ' +
+         'font-family="ui-monospace,Consolas,monospace">' + timeShort(h.t).replace(' ','') + '</text>';
+  }
+
+  g += '<line x1="' + xAt(now).toFixed(1) + '" y1="' + padT + '" x2="' + xAt(now).toFixed(1) +
+       '" y2="' + (padT+ih) + '" stroke="rgba(255,255,255,.5)" stroke-width="1" stroke-dasharray="2.5 2.5"/>';
+  return g + '</svg>';
+}
+
+function renderTidePop(){
+  const el = $('tidePop');
+  const st = pop.st;
+  if (!st){ el.hidden = true; return; }
+
+  const head =
+    '<div class="ph"><div class="pn">' + esc(st.name) + '</div>' +
+    '<button class="px" id="popClose" title="Close" aria-label="Close">×</button></div>' +
+    '<div class="pd">' + (pop.mi < 0.35 ? 'at the spot you tapped'
+                        : pop.mi.toFixed(1) + ' mi from where you tapped') +
+    ' · ' + esc(st.id) + '</div>';
+
+  if (pop.loading){ el.innerHTML = head + '<div class="pload">Reading the gauge…</div>'; wirePop(); return; }
+  if (pop.err){ el.innerHTML = head + '<div class="pnote">' + esc(pop.err) + '</div>'; wirePop(); return; }
+
+  const d = pop.data;
+  const now = Date.now();
+  const nxt = d.hilo.find(h => h.t.getTime() > now);
+  let body = '';
+
+  if (nxt){
+    const mins = Math.max(0, Math.round((nxt.t.getTime() - now) / 60000));
+    const hh = Math.floor(mins / 60), mm = mins % 60;
+    body += '<div class="pnext">' +
+      '<span class="k ' + (nxt.type === 'H' ? 'h">▲ HIGH' : 'l">▼ LOW') + '</span>' +
+      '<span class="cd">' + (hh ? hh + 'h ' : '') + mm + 'm</span>' +
+      '<span class="at">' + timeShort(nxt.t) + '<br>' + nxt.v.toFixed(2) + ' ft</span></div>';
+  }
+
+  const chart = popChart(d);
+  if (chart) body += '<div class="pchart">' + chart + '</div>';
+
+  const cell = (l, v, x) => '<div><div class="l">' + l + '</div><div class="v">' + v +
+                            (x ? ' <small>' + x + '</small>' : '') + '</div></div>';
+  const predicted = heightAt(d.curve, now);
+  const obsNow = d.obs && d.obs.length ? d.obs[d.obs.length-1].v : null;
+
+  let cells = '';
+  cells += cell('Now', predicted == null ? '—' : predicted.toFixed(2) + ' ft', 'pred');
+  if (obsNow != null) cells += cell('Gauge', obsNow.toFixed(2) + ' ft', 'live');
+  if (d.wtemp != null) cells += cell('Water', Math.round(d.wtemp) + '°F');
+  if (d.wind && d.wind.s != null && d.wind.s !== '')
+    cells += cell('Wind', Math.round(parseFloat(d.wind.s)) + ' kt', esc(d.wind.dr || ''));
+  const after = d.hilo.filter(h => h.t.getTime() > now)[1];
+  if (after) cells += cell('Then', (after.type === 'H' ? '▲ ' : '▼ ') + timeShort(after.t),
+                           after.v.toFixed(1) + ' ft');
+  if (cells) body += '<div class="pg">' + cells + '</div>';
+
+  // Say plainly which of these numbers were measured and which were not.
+  if (!st.sensors){
+    const near = SENSOR_STATIONS.reduce((b, c) => {
+      const m = milesBetween(st.lat, st.lon, c.lat, c.lon);
+      return (!b || m < b.mi) ? { st:c, mi:m } : b;
+    }, null);
+    body += '<div class="pnote"><b>Predicted, not measured.</b> NOAA publishes only the ' +
+            'highs and lows for this gauge; the curve between them is drawn' +
+            (near ? '. Nearest gauge with sensors: ' + esc(near.st.name) + ', ' +
+             near.mi.toFixed(0) + ' mi away' : '') + '.</div>';
+  } else {
+    const miss = [];
+    if (!st.sensors.includes('T')) miss.push('water temperature');
+    if (!st.sensors.includes('W')) miss.push('wind');
+    body += '<div class="pnote"><b>Live gauge.</b> Green on the curve is what it is ' +
+            'actually reading' + (miss.length ? '. No ' + miss.join(' or ') + ' sensor here' : '') + '.</div>';
+  }
+
+  const isMain = st.id === S.station;
+  if (st.sensors.includes('L')){
+    body += '<button class="puse" id="popUse"' + (isMain ? ' disabled' : '') + '>' +
+            (isMain ? 'Main gauge for the panel' : 'Use for the fishing panel') + '</button>';
+  }
+
+  el.innerHTML = head + body;
+  wirePop();
+}
+
+function wirePop(){
+  const c = $('popClose'); if (c) c.onclick = closeTidePop;
+  const u = $('popUse');
+  if (u) u.onclick = () => {
+    S.station = pop.st.id;
+    saveSettings();
+    $('stationSel').value = S.station;
+    loadTide();
+    renderTidePop();
+  };
+}
+
+/* The callout is anchored to its gauge, so it travels with the map and is
+   put away when that gauge is panned off the edge — a box pointing at
+   nothing is worse than no box. */
+function positionTidePop(z, scale, cx, cy){
+  const el = $('tidePop');
+  if (!pop.st){ el.hidden = true; return; }
+  const W = fxCv.width, H = fxCv.height;
+  const sx = ((lon2px(pop.st.lon, z) - cx) * scale + W/2) / MDPR;
+  const sy = ((lat2px(pop.st.lat, z) - cy) * scale + H/2) / MDPR;
+  const vw = W / MDPR, vh = H / MDPR;
+  if (sx < -40 || sx > vw + 40 || sy < -40 || sy > vh + 40){ el.hidden = true; return; }
+  el.hidden = false;
+
+  const pw = el.offsetWidth || 232, ph = el.offsetHeight || 190, gap = 14;
+  let x = sx + gap;
+  if (x + pw > vw - 6) x = sx - gap - pw;        // flip to the other side
+  x = clamp(x, 6, Math.max(6, vw - pw - 6));
+  let y = clamp(sy - ph / 2, 6, Math.max(6, vh - ph - 6));
+  el.style.left = Math.round(x) + 'px';
+  el.style.top  = Math.round(y) + 'px';
+}
+
+// the countdown would otherwise sit there going stale while the popup is open
+setInterval(() => { if (pop.st && !pop.loading && document.visibilityState === 'visible') renderTidePop(); }, 30000);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop.st) closeTidePop(); });
 
 function renderTideNext(){
   const now = Date.now(), today = new Date().toDateString();
