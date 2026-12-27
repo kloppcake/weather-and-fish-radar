@@ -47,9 +47,30 @@ Dashed rings mark 10, 25 and 50 miles from where you are standing.
 nearest NOAA gauge to that exact point opens a small callout beside it with the
 tide curve, how long until the next high or low and what height it reaches, the
 level right now, and the turn after that. There are **73 gauges around the bay**,
-so a tap usually lands within a mile or two of one; the callout always says how
-far away the gauge actually is, so a reading from ten miles off can never pass
-as a local one. Close it with the ✕ or the Escape key.
+so a tap usually lands within a mile or two of one; across eighteen real fishing
+spots the nearest averages 1.8 miles. The callout always says how far away the
+gauge actually is. Close it with the ✕ or the Escape key.
+
+**Why the distance matters, and why a far gauge is refused.** The tide runs up
+the bay rather than across the land beside it. Today's morning high reaches
+Egmont Key at the mouth at 00:11 and Safety Harbor at the head of Old Tampa Bay
+at 03:43 — three and a half hours later, and half a foot higher. That is roughly
+ten minutes of lag per mile along the bay axis, so a gauge far from the tap is
+not a slightly worse answer, it is the wrong one. Two rules follow. A gauge more
+than **15 miles** off is never used, which is why a tap near Tampa is no longer
+answered by Cedar Key a hundred miles away. And a gauge is only a candidate if
+the straight line to it crosses no land: Clearwater Beach is eight miles from
+Safety Harbor but four and a half hours apart, because one faces the Gulf and
+the other sits at the head of a different arm. When nothing qualifies, the
+callout says so and names the nearest gauge and its distance rather than
+charting a number that does not belong to the spot.
+
+There is no way to do better than this. NOAA publishes tide predictions only at
+stations — there is no endpoint for an arbitrary latitude and longitude, and the
+hydrodynamic model that would give one (TBOFS) had its public query service
+retired in 2023. The 73 stations *are* NOAA's answer to the spatial problem: a
+subordinate station is defined as the tide at that spot, expressed as an offset
+from a reference gauge.
 
 Only **seven of those gauges measure anything** — St. Petersburg, Clearwater
 Beach, Old Port Tampa, Port Manatee, East Bay, Fort Myers and Cedar Key. They
@@ -295,6 +316,12 @@ coordinates into Settings.
   tide predictions but no physical sensors. Settings now only offers the seven
   gauges that measure, so this should no longer happen; a saved preference for a
   prediction-only gauge is moved to the location's default on the next load.
+- **A map callout says "No gauge here"** — also working as intended. Every NOAA
+  gauge is either past the 15-mile limit or on the far side of land from the spot
+  you tapped, which at ten minutes of tide lag per mile makes it the wrong answer
+  rather than a rough one. The note names the nearest gauge and its distance so
+  you can judge for yourself. Expect this out in the Gulf, well inland, and
+  anywhere outside Tampa Bay — the Tar River location has no tide gauges at all.
 - **A map callout says "predicted, not measured"** — working as intended. NOAA
   publishes only a high/low table for that gauge, with no continuous series, so
   the curve between the highs and lows is drawn rather than fetched. The extremes

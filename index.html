@@ -285,6 +285,8 @@ footer{text-align:center;color:var(--dim);font-size:11.5px;margin-top:24px;line-
    ---------------------------------------------------------------- */
 .tidepop{
   position:absolute;z-index:6;width:232px;
+  /* a pane narrower than the callout would push it off the map edge */
+  max-width:calc(100% - 12px);box-sizing:border-box;
   background:rgba(6,12,21,.96);border:1px solid var(--border-hi);
   border-radius:11px;padding:9px 10px 8px;
   box-shadow:0 14px 34px rgba(0,0,0,.55);
@@ -1993,7 +1995,9 @@ function endDrag(e){
   if (wasDrag && movedPx < 8){
     const now = Date.now();
     const near = lastTapPt && Math.hypot(e.clientX - lastTapPt.x, e.clientY - lastTapPt.y) < 36;
-    if (now - lastTap < 320 && near){
+    // Only touch needs this. A mouse gets a real dblclick event, and if both
+    // paths ran a single double-click would zoom twice.
+    if (touchGesture && now - lastTap < 320 && near){
       // Second tap in the same spot: zoom there. dblclick is not reliably
       // delivered on touch, so a double tap is recognised here instead.
       const r = mapwrap.getBoundingClientRect();
@@ -2008,19 +2012,23 @@ function endDrag(e){
 }
 
 /* Tapping the map asks "what is the water doing here", not "which marker
-   did I hit". The nearest gauge to the tapped coordinates wins, however
-   far away it is, and the callout says how far that was so a reading from
-   twelve miles off can never pass as a local one. */
+   did I hit". The nearest gauge on the same body of water wins, and the
+   callout says how far off it was. A gauge across a peninsula or past
+   MAX_GAUGE_MI is no answer at all, so say so rather than chart it. */
 function pickStation(e){
   const b = mapwrap.getBoundingClientRect();
   const g = screenToLatLon(e.clientX - b.left, e.clientY - b.top);
-  let best = null, bestD = Infinity;
+  let best = null, bestD = Infinity;      // nearest gauge on this body of water
+  let any = null, anyD = Infinity;        // nearest of all, so we can say why not
   for (const st of TIDE_STATIONS){
     const d = milesBetween(g.lat, g.lon, st.lat, st.lon);
+    if (d < anyD){ anyD = d; any = st; }
+    if (d > MAX_GAUGE_MI) continue;
+    if (crossesLand(g.lat, g.lon, st.lat, st.lon)) continue;
     if (d < bestD){ bestD = d; best = st; }
   }
-  if (!best) return;
-  openTidePop(best, bestD);
+  if (best) openTidePop(best, bestD, g);
+  else openTideNone(g, any, anyD);
 }
 
 mapwrap.addEventListener('pointerup', endDrag);
@@ -3324,6 +3332,41 @@ const milesBetween = (la1, lo1, la2, lo2) => {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 };
 
+/* The tide runs up the bay, not across the land beside it: the high at the
+   mouth takes about three and a half hours to reach the head of Old Tampa
+   Bay, and Clearwater Beach is eight miles from Safety Harbor but four and
+   a half hours apart. So the gauge nearest as the crow flies is the wrong
+   answer whenever the crow would cross a peninsula. These polylines trace
+   the land that separates one body of water from another, as [lon, lat];
+   a gauge is only a candidate if the line to it crosses none of them. */
+const LAND_BARRIERS = [
+  // Pinellas: the Gulf and Boca Ciega on one side, Tampa Bay on the other
+  [[-82.700,27.690],[-82.665,27.745],[-82.675,27.800],[-82.690,27.860],
+   [-82.730,27.920],[-82.735,27.970],[-82.755,28.040],[-82.745,28.120],[-82.730,28.190]],
+  // Interbay: Old Tampa Bay to the west, Hillsborough Bay to the east
+  [[-82.485,27.822],[-82.490,27.880],[-82.465,27.945]],
+  // Anna Maria and Longboat: the Gulf to the west, Sarasota Bay and the Manatee east
+  [[-82.740,27.560],[-82.715,27.470],[-82.690,27.400]]
+];
+
+/* No gauge this far off can speak for a spot — it is roughly ten minutes of
+   tide per mile along the bay axis, so fifteen miles is already useless. It
+   is also what stops a tap near Tampa being answered by Cedar Key. */
+const MAX_GAUGE_MI = 15;
+
+const side = (px,py,qx,qy,rx,ry) => Math.sign((qx-px)*(ry-py) - (qy-py)*(rx-px));
+const segsCross = (ax,ay,bx,by,cx,cy,dx,dy) =>
+  side(ax,ay,bx,by,cx,cy) !== side(ax,ay,bx,by,dx,dy) &&
+  side(cx,cy,dx,dy,ax,ay) !== side(cx,cy,dx,dy,bx,by);
+
+function crossesLand(la1, lo1, la2, lo2){
+  for (const line of LAND_BARRIERS)
+    for (let i = 1; i < line.length; i++)
+      if (segsCross(lo1, la1, lo2, la2,
+                    line[i-1][0], line[i-1][1], line[i][0], line[i][1])) return true;
+  return false;
+}
+
 const COOPS = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter' +
               '?application=StormRanger&format=json&time_zone=lst_ldt&units=english&station=';
 
@@ -3615,7 +3658,7 @@ function renderTideChart(){
    ================================================================ */
 const POP_TTL = 6 * 60000;
 const popCache = new Map();
-const pop = { st:null, mi:0, data:null, loading:false, err:'' };
+const pop = { st:null, mi:0, data:null, loading:false, err:'', at:null, none:null };
 
 /* Between two consecutive extremes the tide is very close to a half
    cosine — the same shape the rule of twelfths approximates in six coarse
@@ -3677,8 +3720,9 @@ async function fetchStationTide(st){
   return d;
 }
 
-function openTidePop(st, mi){
-  pop.st = st; pop.mi = mi; pop.err = '';
+function openTidePop(st, mi, at){
+  pop.st = st; pop.mi = mi; pop.err = ''; pop.none = null;
+  pop.at = at || { lat:st.lat, lon:st.lon };
   popStation = st.id;
   const cached = popCache.get(st.id);
   pop.data = (cached && Date.now() - cached.at < POP_TTL) ? cached.d : null;
@@ -3693,8 +3737,19 @@ function openTidePop(st, mi){
   }
 }
 
+/* Saying "the nearest gauge is twelve miles off and on the far side of a
+   peninsula" is worth more than quietly charting it as if it were here. */
+function openTideNone(at, near, mi){
+  pop.st = null; pop.data = null; pop.loading = false; pop.err = '';
+  pop.at = at; pop.none = { near, mi, across: near ? crossesLand(at.lat, at.lon, near.lat, near.lon) : false };
+  popStation = null;
+  $('tidePop').hidden = false;
+  renderTidePop();
+  drawOverlay();
+}
+
 function closeTidePop(){
-  pop.st = null; pop.data = null; popStation = null;
+  pop.st = null; pop.data = null; pop.none = null; pop.at = null; popStation = null;
   $('tidePop').hidden = true;
   drawOverlay();
 }
@@ -3764,6 +3819,21 @@ function popChart(d){
 function renderTidePop(){
   const el = $('tidePop');
   const st = pop.st;
+  if (!st && pop.none){
+    const { near, mi, across } = pop.none;
+    el.innerHTML =
+      '<div class="ph"><div class="pn">No gauge here</div>' +
+      '<button class="px" id="popClose" title="Close" aria-label="Close">&times;</button></div>' +
+      '<div class="pd">nothing NOAA measures covers this spot</div>' +
+      '<div class="pnote">' + (near
+        ? 'Nearest is <b>' + esc(near.name) + '</b>, ' + mi.toFixed(0) + ' mi away' +
+          (across ? ', and on the other side of the land from here. The tide there runs to a different clock.'
+                  : '. Too far to speak for this spot \u2014 the tide shifts about ten minutes a mile along the bay.')
+        : 'No NOAA tide gauge anywhere near here.') +
+      '</div>';
+    wirePop();
+    return;
+  }
   if (!st){ el.hidden = true; return; }
 
   const head =
@@ -3854,10 +3924,11 @@ function wirePop(){
    nothing is worse than no box. */
 function positionTidePop(z, scale, cx, cy){
   const el = $('tidePop');
-  if (!pop.st){ el.hidden = true; return; }
+  const anchor = pop.st || pop.at;         // a no-gauge note sits where you tapped
+  if (!anchor){ el.hidden = true; return; }
   const W = fxCv.width, H = fxCv.height;
-  const sx = ((lon2px(pop.st.lon, z) - cx) * scale + W/2) / MDPR;
-  const sy = ((lat2px(pop.st.lat, z) - cy) * scale + H/2) / MDPR;
+  const sx = ((lon2px(anchor.lon, z) - cx) * scale + W/2) / MDPR;
+  const sy = ((lat2px(anchor.lat, z) - cy) * scale + H/2) / MDPR;
   const vw = W / MDPR, vh = H / MDPR;
   if (sx < -40 || sx > vw + 40 || sy < -40 || sy > vh + 40){ el.hidden = true; return; }
   el.hidden = false;
@@ -3873,7 +3944,7 @@ function positionTidePop(z, scale, cx, cy){
 
 // the countdown would otherwise sit there going stale while the popup is open
 setInterval(() => { if (pop.st && !pop.loading && document.visibilityState === 'visible') renderTidePop(); }, 30000);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop.st) closeTidePop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (pop.st || pop.none)) closeTidePop(); });
 
 function renderTideNext(){
   const now = Date.now(), today = new Date().toDateString();

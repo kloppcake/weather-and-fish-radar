@@ -21,7 +21,7 @@
    without a filename change.
    ================================================================ */
 
-const CACHE = 'storm-ranger-v6';
+const CACHE = 'storm-ranger-v7';
 
 // The static files that make up the app shell.
 const SHELL = [
